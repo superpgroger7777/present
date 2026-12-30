@@ -1,69 +1,69 @@
 /* ══════════════════════════════════════════════════════════
-   50 мгновений — логика рекапа
+   50 Moments — recap logic
    ──────────────────────────────────────────────────────────
-   Что можно быстро поменять:
-   • CONFIG.name       — имя именинницы (если пусто — «любимая»)
-   • CONFIG.photoMs    — сколько секунд держится одно фото
-   • CONFIG.finaleText — финальный текст
-   Песни и видео уже разложены по слайдам в SLIDES ниже.
+   Quick settings live in CONFIG below:
+   • CONFIG.name       — birthday girl's name
+   • CONFIG.photoMs    — how long each photo stays on screen
+   • CONFIG.finaleText — closing message
+   Songs and videos are mapped to slides in SLIDES.
    ══════════════════════════════════════════════════════════ */
 (() => {
   'use strict';
 
   const CONFIG = {
-    name: '',                       // напр. 'Катюша' → «С днём рождения, Катюша»
-    photoMs: 5200,                  // длительность показа фото
-    firstPhotoMs: 6200,             // первое фото — чуть дольше
-    lastPhotoMs: 8000,              // последнее фото — перед финалом
-    musicVolume: 0.82,              // громкость песен
-    videoVolume: 0.95,              // громкость видео
-    finaleText: 'Пусть этот год будет таким же светлым, тёплым и полным чудес, как все мгновения, что мы собрали здесь. Спасибо, что ты рядом.',
-    finaleSign: 'Я люблю тебя',
+    name: 'Zahra',                  // shown on the finale: "Happy Birthday Dear Zahra."
+    photoMs: 6200,                  // how long each photo stays on screen
+    firstPhotoMs: 6200,             // first photo
+    lastPhotoMs: 8000,              // last photo before the finale
+    musicVolume: 0.82,              // songs volume
+    videoVolume: 0.95,              // videos volume
+    finaleText: "May this year bring you as much joy as you bring into my life. Here's to more adventures, laughter and quiet sunsets together.",
+    finaleSign: 'Thank You!',
   };
 
   const TRACK_INFO = {
-    letgo:     { src: 'media/music/let-it-go.mp3',         label: 'Idina Menzel — Let It Go' },
-    love:      { src: 'media/music/love-me-like-that.mp3', label: 'Ella Mai — Love Me Like That (Champion Love)' },
-    sunflower: { src: 'media/music/sunflower.mp3',         label: 'Post Malone, Swae Lee — Sunflower' },
+    letgo:     { src: 'media/music/let-it-go.mp3' },
+    love:      { src: 'media/music/love-me-like-that.mp3' },
+    sunflower: { src: 'media/music/sunflower.mp3' },
   };
 
   const photoSrc = n => `media/photos/${String(n).padStart(2, '0')}.webp`;
 
-  /* ── Порядок слайдов: 1–17 → 18–29 → 3 видео → 30–47 ── */
+  /* ── Slide order: 1–17 → 18–29 → 3 videos → 30–47 ── */
   const SLIDES = [];
   for (let n = 1; n <= 17; n++)  SLIDES.push({ kind: 'photo', photo: n, segment: 'letgo' });
   for (let n = 18; n <= 29; n++) SLIDES.push({ kind: 'photo', photo: n, segment: 'love' });
   SLIDES.push({ kind: 'video', video: 'media/video/first-date-goals.mp4', poster: 'media/posters/first-date-goals.webp', segment: null, title: 'First date goals' });
-  SLIDES.push({ kind: 'video', video: 'media/video/tiktok-6927.mp4',      poster: 'media/posters/tiktok-6927.webp',      segment: null, title: 'Видео из TikTok' });
-  SLIDES.push({ kind: 'video', video: 'media/video/tiktok-6908.mp4',      poster: 'media/posters/tiktok-6908.webp',      segment: null, title: 'Видео из TikTok' });
+  SLIDES.push({ kind: 'video', video: 'media/video/tiktok-6927.mp4',      poster: 'media/posters/tiktok-6927.webp',      segment: null, title: 'TikTok clip' });
+  SLIDES.push({ kind: 'video', video: 'media/video/tiktok-6908.mp4',      poster: 'media/posters/tiktok-6908.webp',      segment: null, title: 'TikTok clip' });
   for (let n = 30; n <= 47; n++) SLIDES.push({ kind: 'photo', photo: n, segment: 'sunflower' });
 
   const TOTAL = SLIDES.length;
 
-  /* ── Ссылки на DOM ── */
+  /* ── DOM references ── */
   const $ = id => document.getElementById(id);
   const app = $('app'), introEl = $('intro'), startBtn = $('startBtn'), startHint = $('startHint');
   const slidesEl = $('slides'), stage = $('stage'), progressEl = $('progress'), progressFill = $('progressFill');
-  const counterEl = $('counter'), trackTitleEl = $('trackTitle'), nowPlaying = $('nowPlaying');
+  const counterEl = $('counter'), soundBtn = $('soundBtn');
   const pausedBadge = $('pausedBadge'), hintEl = $('hint'), unmuteBtn = $('unmuteBtn');
   const finaleEl = $('finale'), finaleTitleEl = $('finaleTitle'), finaleTextEl = $('finaleText'), finaleSignEl = $('finaleSign');
   const replayBtn = $('replayBtn');
 
-  /* ── Состояние ── */
+  /* ── State ── */
   let started = false, starting = false;
-  let current = -1;               // индекс активного слайда (0..TOTAL-1)
+  let current = -1;               // index of the active slide (0..TOTAL-1)
   let inFinale = false;
   let isPaused = false;
   let scrubbing = false;
-  let elapsed = 0;                // мс, прошедшие на текущем фото-слайде
+  let elapsed = 0;                // ms spent on the current photo slide
   let lastTs = 0;
   let activeTrack = null;         // 'letgo' | 'love' | 'sunflower' | null
-  let musicOn = true;             // пользовательский звук вкл/выкл
-  let volOk = true;               // поддерживает ли браузер регулировку громкости (iOS — нет)
+  let musicOn = true;             // user sound on/off
+  let volOk = true;               // whether the browser allows volume control (iOS doesn't)
   let hintTimer = 0, finaleHideTimer = 0, lastWheel = 0;
   const warmedVideos = new Set();
 
-  /* ══════════════ Построение слайдов ══════════════ */
+  /* ══════════════ Building slides ══════════════ */
   const KB_PATHS = [
     { a: 1.03, b: 1.09, xa: 0,    ya: 0,    xb: 0,    yb: -1.0 },
     { a: 1.09, b: 1.03, xa: -1.0, ya: 0,    xb: 0,    yb: 0 },
@@ -96,7 +96,7 @@
         el.style.setProperty('--kb-yb', `${kb.yb}%`);
         el.innerHTML =
           `<img class="slide__bg" src="${src}" alt="" aria-hidden="true" draggable="false" decoding="async">` +
-          `<div class="slide__frame"><img class="slide__img" src="${src}" alt="Мгновение ${s.photo}" draggable="false" decoding="async"${i < 3 ? ' fetchpriority="high"' : ''}></div>`;
+          `<div class="slide__frame"><img class="slide__img" src="${src}" alt="Moment ${s.photo}" draggable="false" decoding="async"${i < 3 ? ' fetchpriority="high"' : ''}></div>`;
       } else {
         el.innerHTML =
           `<img class="slide__bg" src="${s.poster}" alt="" aria-hidden="true" draggable="false" decoding="async">` +
@@ -106,7 +106,7 @@
           if (started && !inFinale && !scrubbing && current === i) next({ auto: true });
         });
         v.addEventListener('error', () => {
-          // если видео не загрузилось — мягко идём дальше
+          // if a video fails to load — move on gently
           if (started && !inFinale && !scrubbing && current === i) {
             setTimeout(() => { if (current === i && !scrubbing && !inFinale) next({ auto: true }); }, 1200);
           }
@@ -120,7 +120,7 @@
   const slideEls = () => SLIDES.map(s => s.el);
   let slideNodes = [];
 
-  /* ══════════════ Аудио ══════════════ */
+  /* ══════════════ Audio ══════════════ */
   const TRACKS = {};
   function initAudio() {
     for (const key of Object.keys(TRACK_INFO)) {
@@ -128,9 +128,9 @@
       a.preload = 'auto';
       a.src = TRACK_INFO[key].src;
       try { a.volume = 0; } catch (e) {}
-      TRACKS[key] = { key, a, fadeRaf: 0, pauseTimer: 0, label: TRACK_INFO[key].label };
+      TRACKS[key] = { key, a, fadeRaf: 0, pauseTimer: 0 };
     }
-    // Проверяем, работает ли регулировка громкости (на iOS — нет)
+    // Check whether volume control works (it doesn't on iOS)
     try {
       const a = TRACKS.letgo.a;
       a.volume = 0.5;
@@ -165,7 +165,7 @@
     fadeTo(t, 0, ms);
     clearTimeout(t.pauseTimer);
     t.pauseTimer = setTimeout(() => {
-      // ставим на паузу, только если громкость действительно дошла до нуля
+      // pause only once the volume has actually reached zero
       if (!volOk || t.a.volume <= 0.012) { try { t.a.pause(); } catch (e) {} }
     }, volOk ? Math.round(ms) + 45 : 0);
   }
@@ -186,15 +186,15 @@
     t.a.muted = !musicOn;
     if (volOk && t.a.paused) setVol(t, 0);
     const p = t.a.play();
-    if (p && p.catch) p.catch(() => { /* браузер попросит жест — повторим при следующем касании */ });
+    if (p && p.catch) p.catch(() => { /* browser wants a gesture — retry on the next touch */ });
     fadeTo(t, musicOn ? CONFIG.musicVolume : 0, fade);
   }
 
   function setMuted(muted) {
     musicOn = !muted;
     app.dataset.muted = String(muted);
-    nowPlaying.setAttribute('aria-pressed', String(muted));
-    nowPlaying.setAttribute('aria-label', muted ? 'Включить звук' : 'Выключить звук');
+    soundBtn.setAttribute('aria-pressed', String(muted));
+    soundBtn.setAttribute('aria-label', muted ? 'Turn sound on' : 'Turn sound off');
 
     if (activeTrack) {
       const t = TRACKS[activeTrack];
@@ -238,16 +238,7 @@
     activeTrack = null;
   }
 
-  function updateTrackLabel(key) {
-    const label = TRACKS[key].label;
-    if (trackTitleEl.textContent === label) return;
-    trackTitleEl.textContent = label;
-    nowPlaying.classList.remove('is-swap');
-    void nowPlaying.offsetWidth;
-    nowPlaying.classList.add('is-swap');
-  }
-
-  /* ══════════════ Видео ══════════════ */
+  /* ══════════════ Video ══════════════ */
   function getVideo(i) {
     const s = SLIDES[i];
     return s && s.kind === 'video' ? s.el.querySelector('video') : null;
@@ -275,7 +266,7 @@
     const p = v.play();
     if (p && p.catch) {
       p.catch(() => {
-        // Автозапуск со звуком заблокирован (например, iOS) — запускаем без звука и предлагаем включить
+        // Autoplay with sound is blocked (e.g. on iOS) — start muted and offer to turn sound on
         if (!v.muted) {
           v.muted = true;
           if (current >= 0 && SLIDES[current].kind === 'video') unmuteBtn.hidden = false;
@@ -301,9 +292,9 @@
     }
   }
 
-  /* ══════════════ Музыка: какая песня на каком слайде ══════════════ */
+  /* ══════════════ Music: which song plays on which slide ══════════════ */
   function currentSegmentKey() {
-    if (inFinale) return 'sunflower';          // в финале Sunflower продолжает играть
+    if (inFinale) return 'sunflower';          // Sunflower keeps playing through the finale
     return SLIDES[current] ? SLIDES[current].segment : null;
   }
 
@@ -316,7 +307,7 @@
       return;
     }
 
-    if (key === null) {                         // слайды с видео — музыка молчит
+    if (key === null) {                         // video slides — music is silent
       if (activeTrack) {
         fadeOutPause(TRACKS[activeTrack], 450);
         activeTrack = null;
@@ -338,10 +329,9 @@
 
     activeTrack = key;
     startTrack(key, { fade: 900 });
-    updateTrackLabel(key);
   }
 
-  /* ══════════════ Навигация ══════════════ */
+  /* ══════════════ Navigation ══════════════ */
   function updateCounter() {
     const n = inFinale ? TOTAL : Math.max(1, current + 1);
     counterEl.textContent = `${String(n).padStart(2, '0')} / ${TOTAL}`;
@@ -370,9 +360,9 @@
   }
 
   /**
-   * Показывает слайд i.
-   * preview=true — только визуал (для перетаскивания полоски прогресса),
-   * без запуска таймера, видео и музыки.
+   * Shows slide i.
+   * preview=true — visuals only (while dragging the progress bar),
+   * without starting timers, video or music.
    */
   function activate(i, { preview = false } = {}) {
     i = Math.max(0, Math.min(TOTAL - 1, i));
@@ -387,7 +377,7 @@
     hideUnmute();
 
     if (same) {
-      // перезапуск того же слайда: заново запускаем анимации
+      // restarting the same slide: replay animations
       pauseVideoAt(i);
       const el = slideNodes[i];
       el.classList.remove('is-active');
@@ -401,7 +391,6 @@
     elapsed = 0;
     lastTs = 0;
     const s = SLIDES[i];
-    nowPlaying.classList.toggle('is-hidden', s.kind === 'video' && !inFinale);
     updateCounter();
 
     if (preview) {
@@ -431,7 +420,6 @@
       slideNodes[current].classList.remove('is-active');
     }
     hideUnmute();
-    nowPlaying.classList.remove('is-hidden');
 
     finaleEl.hidden = false;
     void finaleEl.offsetWidth;
@@ -516,7 +504,7 @@
     showHint(3200);
   }
 
-  /* ══════════════ Главный цикл ══════════════ */
+  /* ══════════════ Main loop ══════════════ */
   function tick(ts) {
     requestAnimationFrame(tick);
     if (!started) return;
@@ -550,7 +538,7 @@
     }
   }
 
-  /* ══════════════ Старт ══════════════ */
+  /* ══════════════ Start ══════════════ */
   function wait(ms) { return new Promise(res => setTimeout(res, ms)); }
   function imgReady(i) {
     const s = SLIDES[i];
@@ -570,9 +558,9 @@
     starting = true;
     startBtn.classList.add('is-loading');
     startBtn.disabled = true;
-    startHint.textContent = 'Секунду…';
+    startHint.textContent = 'One moment…';
 
-    // Запускаем первую песню прямо внутри жеста пользователя
+    // Start the first song right inside the user gesture
     activeTrack = 'letgo';
     const t = TRACKS.letgo;
     clearTimeout(t.pauseTimer);
@@ -582,7 +570,7 @@
     if (p0 && p0.catch) p0.catch(() => {});
     fadeTo(t, CONFIG.musicVolume, 1400);
 
-    // «Разблокируем» остальные две песни, чтобы они смогли заиграть позже без жеста
+    // "Unlock" the other two songs so they can start later without a gesture
     for (const k of ['love', 'sunflower']) {
       const a = TRACKS[k].a;
       a.muted = true;
@@ -595,7 +583,7 @@
       } catch (e) { a.muted = false; }
     }
 
-    // Ждём готовности первых кадров (не дольше 2.4 c)
+    // Wait for the first frames to be ready (no longer than 2.4 s)
     await Promise.race([Promise.all([imgReady(0), imgReady(1), imgReady(2)]), wait(2400)]);
 
     started = true;
@@ -605,14 +593,13 @@
     setTimeout(() => { introEl.hidden = true; }, 1050);
 
     current = -1;
-    updateTrackLabel('letgo');
     activate(0);
     showHint(4400);
   }
 
-  /* ══════════════ Жесты и управление ══════════════ */
+  /* ══════════════ Gestures and controls ══════════════ */
   function bindGestures() {
-    // Свайпы, тапы и удержание (пауза, пока палец на экране)
+    // Swipes, taps and press-and-hold (paused while the finger stays on screen)
     let g = null;
     const clearHold = () => { if (g && g.holdTimer) { clearTimeout(g.holdTimer); g.holdTimer = 0; } };
     const onDown = e => {
@@ -656,9 +643,9 @@
         if (cur.wasPaused) { setPaused(false); return; }
         const rect = stage.getBoundingClientRect();
         const x = (e.clientX - rect.left) / rect.width;
-        if (x < 0.3) prev(); else next();   // слева — назад, всё остальное — вперёд
+        if (x < 0.3) prev(); else next();   // left edge — back, everywhere else — forward
       }
-      // Любое касание — ещё одна попытка запустить музыку, если браузер её ранее заблокировал
+      // Any tap is one more chance to start music if the browser blocked it earlier
       if (activeTrack && !isPaused && !inFinale) {
         const tr = TRACKS[activeTrack];
         if (tr.a.paused) {
@@ -675,7 +662,7 @@
     stage.addEventListener('pointerup', onUp);
     stage.addEventListener('pointercancel', onUp);
 
-    // Свайп назад из финала
+    // Swipe back from the finale
     let fg = null;
     finaleEl.addEventListener('pointerdown', e => {
       if (e.target.closest && e.target.closest('button')) return;
@@ -689,7 +676,7 @@
     });
     finaleEl.addEventListener('pointercancel', () => { fg = null; });
 
-    // Колесо мыши на компьютере
+    // Mouse wheel on desktop
     app.addEventListener('wheel', e => {
       if (!started || scrubbing) return;
       const now = performance.now();
@@ -700,7 +687,7 @@
       else prev();
     }, { passive: true });
 
-    // Клавиатура
+    // Keyboard
     window.addEventListener('keydown', e => {
       if (!started) return;
       const onButton = e.target && e.target.closest && e.target.closest('button');
@@ -719,14 +706,14 @@
           e.preventDefault(); if (e.repeat) return;
           if (inFinale) replay(); else togglePause();
           break;
-        case 'm': case 'M': case 'ь': case 'Ь':
+        case 'm': case 'M': case 'ь': case 'Ь':   // Latin and Cyrillic layout
           toggleMute();
           break;
       }
     });
   }
 
-  /* ── Перетаскивание полоски прогресса ── */
+  /* ── Progress bar scrubbing ── */
   function bindProgress() {
     let scrubTarget = -1, scrubEnd = false, pid = null, prevIndex = null;
 
@@ -757,12 +744,11 @@
       progressEl.classList.add('is-scrubbing');
       try { progressEl.setPointerCapture(pid); } catch (err) {}
       hideHint();
-      // на время перемотки затихает звук и видео
+      // while scrubbing, sound and video are silenced
       if (activeTrack) fadeOutPause(TRACKS[activeTrack], 160);
       const v = activeVideo();
       if (v) { try { v.pause(); } catch (err) {} }
       updateScrub(e);
-      if (scrubTarget === current) { /* визуал уже на месте */ }
     };
 
     const move = e => { if (!scrubbing || e.pointerId !== pid) return; updateScrub(e); };
@@ -774,7 +760,7 @@
       progressEl.classList.remove('is-scrubbing');
       clearPaused();
       if (end) {
-        // до конца — сразу финал
+        // dragged to the very end — go straight to the finale
         const last = Math.max(target, 0);
         if (last !== current) activate(last, { preview: true });
         showFinale();
@@ -789,10 +775,12 @@
     progressEl.addEventListener('pointercancel', finish);
   }
 
-  /* ══════════════ Кнопки и мелочи ══════════════ */
+  /* ══════════════ Buttons and small details ══════════════ */
   function initFinaleTexts() {
-    const name = (CONFIG.name || '').trim() || 'любимая';
-    finaleTitleEl.innerHTML = `С днём рождения,<br><em>${name.replace(/[<>&]/g, '')}</em>`;
+    const name = (CONFIG.name || '').trim().replace(/[<>&]/g, '');
+    finaleTitleEl.innerHTML = name
+      ? `Happy Birthday<br><em>Dear ${name}.</em>`
+      : 'Happy Birthday<br><em>Dear you.</em>';
     finaleTextEl.textContent = CONFIG.finaleText;
     finaleSignEl.textContent = CONFIG.finaleSign;
   }
@@ -800,7 +788,7 @@
   function bindButtons() {
     startBtn.addEventListener('click', onStart);
     replayBtn.addEventListener('click', replay);
-    nowPlaying.addEventListener('click', e => { e.stopPropagation(); toggleMute(); });
+    soundBtn.addEventListener('click', e => { e.stopPropagation(); toggleMute(); });
     unmuteBtn.addEventListener('click', e => {
       e.stopPropagation();
       setMuted(false);
@@ -826,7 +814,7 @@
     });
   }
 
-  /* ══════════════ Запуск ══════════════ */
+  /* ══════════════ Boot ══════════════ */
   function init() {
     initAudio();
     buildSlides();
@@ -840,7 +828,7 @@
     requestAnimationFrame(tick);
   }
 
-  /* Небольшой отладочный доступ к состоянию (не влияет на работу страницы) */
+  /* Small debug access to state (doesn't affect the page) */
   window.__recap = {
     get state() {
       const tracks = {};
@@ -854,7 +842,7 @@
         video = v ? { paused: v.paused, t: +v.currentTime.toFixed(2), d: +(v.duration || 0).toFixed(2), muted: v.muted, rs: v.readyState } : null;
       }
       return { started, starting, current, inFinale, isPaused, scrubbing, activeTrack, musicOn, volOk, elapsed: Math.round(elapsed), tracks, video,
-        progress: progressFill.style.width, counter: counterEl.textContent, label: trackTitleEl.textContent };
+        progress: progressFill.style.width, counter: counterEl.textContent };
     },
     go: i => activate(i), next, prev, togglePause, toggleMute, replay, showFinale, setMuted, setPaused,
   };

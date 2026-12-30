@@ -1,8 +1,8 @@
 /* ══════════════════════════════════════════════════════════
-   50 мгновений — стили
+   50 Moments — styles
    ══════════════════════════════════════════════════════════ */
 
-/* ── Шрифты (локальные, с кириллицей) ── */
+/* ── Fonts (local) ── */
 @font-face {
   font-family: 'Cormorant Garamond';
   font-style: normal;
@@ -52,7 +52,7 @@
   unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
 }
 
-/* ── База ── */
+/* ── Base ── */
 :root {
   --ink: #0c090d;
   --cream: #fff3e8;
@@ -100,7 +100,7 @@ img, video { -webkit-user-drag: none; user-drag: none; }
 p, h1, h2 { margin: 0; }
 [hidden] { display: none !important; }
 
-/* ── Сцена приложения ── */
+/* ── App stage ── */
 .app {
   position: relative;
   width: 100%;
@@ -112,7 +112,7 @@ p, h1, h2 { margin: 0; }
   touch-action: none;
 }
 
-/* Зерно поверх всего — едва заметная плёночная текстура */
+/* Film grain overlay — a barely visible texture */
 .app::after {
   content: '';
   position: absolute;
@@ -125,7 +125,7 @@ p, h1, h2 { margin: 0; }
   background-size: 160px 160px;
 }
 
-/* На компьютере — аккуратная «рамка телефона» по центру */
+/* On desktop — a neat phone frame centred on the page */
 @media (min-width: 600px) and (min-height: 520px) {
   body {
     display: flex;
@@ -151,7 +151,7 @@ p, h1, h2 { margin: 0; }
 }
 
 /* ══════════════════════════════════════════════════════════
-   Интро
+   Intro
    ══════════════════════════════════════════════════════════ */
 .intro {
   position: absolute;
@@ -373,7 +373,7 @@ p, h1, h2 { margin: 0; }
 }
 
 /* ══════════════════════════════════════════════════════════
-   Сцена со слайдами
+   Slides stage
    ══════════════════════════════════════════════════════════ */
 .stage {
   position: absolute;
@@ -407,7 +407,7 @@ p, h1, h2 { margin: 0; }
 }
 .slide img, .slide video { pointer-events: none; }
 
-/* Размытый фон из самого фото */
+/* Blurred backdrop made from the photo itself */
 .slide__bg {
   position: absolute;
   left: -8%;
@@ -428,7 +428,7 @@ p, h1, h2 { margin: 0; }
   to   { transform: scale(1.19); }
 }
 
-/* Рамка, в которой живёт фото или видео */
+/* Frame that holds the photo or video */
 .slide__frame {
   position: relative;
   z-index: 1;
@@ -468,7 +468,7 @@ p, h1, h2 { margin: 0; }
   }
 }
 
-/* Видео-слайд */
+/* Video slide */
 .slide__video {
   display: block;
   width: auto;
@@ -490,7 +490,7 @@ p, h1, h2 { margin: 0; }
 .slide__video::-webkit-media-controls-start-playback-button,
 .slide__video::-webkit-media-controls-overlay-play-button { display: none !important; -webkit-appearance: none; }
 
-/* Мягкая виньетка поверх слайдов */
+/* Soft vignette over the slides */
 .stage__vignette {
   position: absolute;
   inset: 0;
@@ -501,7 +501,7 @@ p, h1, h2 { margin: 0; }
     radial-gradient(125% 92% at 50% 50%, rgba(0, 0, 0, 0) 58%, rgba(0, 0, 0, .36) 100%);
 }
 
-/* ── Верхняя панель: прогресс и счётчик ── */
+/* ── Top bar: progress and counter ── */
 .chrome {
   position: absolute;
   left: 0;
@@ -580,7 +580,7 @@ p, h1, h2 { margin: 0; }
   text-shadow: 0 2px 10px rgba(0, 0, 0, .55);
 }
 
-/* ── Нижняя панель: сейчас играет ── */
+/* ── Bottom bar: sound toggle (icon only, no track title) ── */
 .chrome--bottom {
   bottom: 0;
   display: flex;
@@ -588,46 +588,26 @@ p, h1, h2 { margin: 0; }
   padding: 0 16px calc(var(--safe-b) + 16px);
   pointer-events: none;
 }
-.nowplaying {
+.sound {
   pointer-events: auto;
-  display: inline-flex;
-  align-items: center;
-  gap: 10px;
-  max-width: 100%;
-  padding: 9px 16px 9px 13px;
-  border-radius: 999px;
+  display: inline-grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
   border: 1px solid rgba(255, 255, 255, .17);
   background: rgba(18, 12, 18, .44);
   -webkit-backdrop-filter: blur(16px) saturate(1.25);
   backdrop-filter: blur(16px) saturate(1.25);
   color: rgba(255, 244, 236, .93);
   box-shadow: 0 10px 26px -12px rgba(0, 0, 0, .65);
-  transition: opacity .55s var(--ease), transform .55s var(--ease), background .3s ease;
+  transition: background .3s ease, border-color .3s ease;
 }
-.nowplaying:hover { background: rgba(30, 20, 28, .56); }
-.nowplaying:active { transform: scale(.97); }
-.nowplaying.is-hidden {
-  opacity: 0;
-  transform: translateY(10px);
-  pointer-events: none;
-}
-.nowplaying__text {
-  min-width: 0;
-  font-family: var(--serif);
-  font-style: italic;
-  font-weight: 500;
-  font-size: 16px;
-  line-height: 1;
-  letter-spacing: .01em;
-  padding-top: 3px;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-.nowplaying.is-swap .nowplaying__text { animation: textSwap .55s var(--ease) both; }
-@keyframes textSwap {
-  from { opacity: 0; transform: translateY(5px); filter: blur(3px); }
-  to   { opacity: 1; transform: translateY(0); filter: blur(0); }
+.sound:hover { background: rgba(30, 20, 28, .56); }
+.sound:active { transform: scale(.94); }
+.sound[aria-pressed="true"] {
+  border-color: rgba(255, 255, 255, .1);
+  background: rgba(18, 12, 18, .34);
 }
 
 .eq {
@@ -659,7 +639,7 @@ p, h1, h2 { margin: 0; }
 .app[data-muted="true"] .eq { opacity: .4; }
 .app[data-muted="true"] .eq i { animation-play-state: paused; }
 
-/* ── Индикатор паузы ── */
+/* ── Pause indicator ── */
 .paused {
   position: absolute;
   left: 50%;
@@ -682,7 +662,7 @@ p, h1, h2 { margin: 0; }
 .paused.is-visible { opacity: 1; transform: translate(-50%, -50%) scale(1); }
 .paused svg { width: 27px; height: 27px; fill: #fff6ee; }
 
-/* ── Подсказка при старте ── */
+/* ── Start hint ── */
 .hint {
   position: absolute;
   left: 50%;
@@ -706,7 +686,7 @@ p, h1, h2 { margin: 0; }
 }
 .hint.is-visible { opacity: 1; transform: translate(-50%, 0); }
 
-/* ── Кнопка «включить звук видео» ── */
+/* ── "Turn video sound on" button ── */
 .unmute {
   position: absolute;
   right: 16px;
@@ -733,7 +713,7 @@ p, h1, h2 { margin: 0; }
 }
 
 /* ══════════════════════════════════════════════════════════
-   Финал
+   Finale
    ══════════════════════════════════════════════════════════ */
 .finale {
   position: absolute;
@@ -814,7 +794,7 @@ p, h1, h2 { margin: 0; }
   text-shadow: 0 16px 44px rgba(0, 0, 0, .45);
 }
 @supports (font-size: 1cqw) {
-  /* размер зависит от ширины «сцены», а не окна — и на телефоне, и в рамке на компьютере */
+  /* size depends on the stage width rather than the window — works on phones and in the desktop frame */
   .finale__title { font-size: clamp(34px, 11.2cqw, 54px); }
 }
 .finale__title em {
@@ -874,7 +854,7 @@ p, h1, h2 { margin: 0; }
 .replay:active { transform: scale(.96); }
 .replay svg { width: 15px; height: 15px; flex: 0 0 auto; }
 
-/* ── «Поверни телефон» ── */
+/* ── "Rotate your phone" ── */
 .rotate {
   display: none;
   position: absolute;
@@ -901,7 +881,7 @@ p, h1, h2 { margin: 0; }
   .rotate { display: flex; }
 }
 
-/* ── Уважаем «уменьшение движения» ── */
+/* ── Respect reduced motion ── */
 @media (prefers-reduced-motion: reduce) {
   .slide.is-active .slide__img,
   .slide.is-active .slide__bg,
