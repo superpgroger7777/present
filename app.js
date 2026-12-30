@@ -2,8 +2,9 @@
    50 Moments — recap logic
    ──────────────────────────────────────────────────────────
    Quick settings live in CONFIG below:
-   • CONFIG.name       — birthday girl's name on the finale
-   • CONFIG.photoMs    — how long each photo stays on screen
+   • CONFIG.name         — birthday girl's name on the finale
+   • CONFIG.photoMs      — how long each photo stays on screen
+   • CONFIG.replayDelayMs — when "Watch again" appears on the finale
    Songs and videos are mapped to slides in SLIDES.
    ══════════════════════════════════════════════════════════ */
 (() => {
@@ -16,6 +17,7 @@
     lastPhotoMs: 8000,              // last photo before the finale
     musicVolume: 0.82,              // songs volume
     videoVolume: 0.95,              // videos volume
+    replayDelayMs: 5000,            // "Watch again" appears this long after the finale message
   };
 
   const TRACK_INFO = {
@@ -41,9 +43,9 @@
   const $ = id => document.getElementById(id);
   const app = $('app'), introEl = $('intro'), startBtn = $('startBtn'), startHint = $('startHint');
   const slidesEl = $('slides'), stage = $('stage'), progressEl = $('progress'), progressFill = $('progressFill');
-  const counterEl = $('counter'), soundBtn = $('soundBtn');
+  const counterEl = $('counter');
   const pausedBadge = $('pausedBadge'), hintEl = $('hint'), unmuteBtn = $('unmuteBtn');
-  const finaleEl = $('finale'), finaleTitleEl = $('finaleTitle');
+  const finaleEl = $('finale'), finaleTitleEl = $('finaleTitle'), replayBtn = $('replayBtn');
 
   /* ── State ── */
   let started = false, starting = false;
@@ -57,6 +59,7 @@
   let musicOn = true;             // user sound on/off
   let volOk = true;               // whether the browser allows volume control (iOS doesn't)
   let hintTimer = 0, finaleHideTimer = 0, lastWheel = 0;
+  let replayTimer = 0, introHideTimer = 0;
   const warmedVideos = new Set();
 
   /* ══════════════ Building slides ══════════════ */
@@ -189,8 +192,6 @@
   function setMuted(muted) {
     musicOn = !muted;
     app.dataset.muted = String(muted);
-    soundBtn.setAttribute('aria-pressed', String(muted));
-    soundBtn.setAttribute('aria-label', muted ? 'Turn sound on' : 'Turn sound off');
 
     if (activeTrack) {
       const t = TRACKS[activeTrack];
@@ -402,6 +403,8 @@
 
   function hideFinale() {
     finaleEl.classList.remove('is-visible');
+    clearTimeout(replayTimer); replayTimer = 0;
+    replayBtn.hidden = true;
     clearTimeout(finaleHideTimer);
     finaleHideTimer = setTimeout(() => { if (!inFinale) finaleEl.hidden = true; }, 1000);
   }
@@ -420,6 +423,11 @@
     finaleEl.hidden = false;
     void finaleEl.offsetWidth;
     requestAnimationFrame(() => { if (inFinale) finaleEl.classList.add('is-visible'); });
+
+    // "Watch again" appears by itself a few seconds after the message — never earlier
+    replayBtn.hidden = true;
+    clearTimeout(replayTimer);
+    replayTimer = setTimeout(() => { if (inFinale) replayBtn.hidden = false; }, CONFIG.replayDelayMs);
 
     app.dataset.state = 'finale';
     updateCounter();
@@ -485,19 +493,44 @@
     }
   }
 
+  /* Stops the music, resets everything and returns to the very first screen */
   function replay() {
     if (!started) return;
+    clearTimeout(replayTimer); replayTimer = 0;
+    clearTimeout(introHideTimer); introHideTimer = 0;
+    clearTimeout(finaleHideTimer); finaleHideTimer = 0;
     setMuted(false);
     clearPaused();
     hideHint();
-    resetAllTracks();
-    for (let i = 0; i < TOTAL; i++) if (SLIDES[i].kind === 'video') pauseVideoAt(i);
+    hideUnmute();
+    resetAllTracks();                                   // music off, every track back to 0:00
+    for (let i = 0; i < TOTAL; i++) {
+      if (SLIDES[i].kind === 'video') pauseVideoAt(i);
+      if (slideNodes[i]) slideNodes[i].classList.remove('is-active');
+    }
+    progressEl.classList.remove('is-scrubbing');
+    scrubbing = false;
     inFinale = false;
-    hideFinale();
-    app.dataset.state = 'playing';
+    started = false;
+    starting = false;
     current = -1;
-    activate(0);
-    showHint(3200);
+    elapsed = 0;
+    lastTs = 0;
+    finaleEl.classList.remove('is-visible');
+    finaleEl.hidden = true;
+    replayBtn.hidden = true;
+    setProgress(0);
+    counterEl.textContent = `01 / ${TOTAL}`;
+
+    // Bring the first screen back with the same soft fade
+    app.dataset.state = 'intro';
+    startBtn.classList.remove('is-loading');
+    startBtn.disabled = false;
+    startHint.textContent = 'Tap to start';
+    introEl.hidden = false;
+    introEl.classList.add('is-leaving');
+    void introEl.offsetWidth;
+    introEl.classList.remove('is-leaving');
   }
 
   /* ══════════════ Main loop ══════════════ */
@@ -586,7 +619,8 @@
     starting = false;
     app.dataset.state = 'playing';
     introEl.classList.add('is-leaving');
-    setTimeout(() => { introEl.hidden = true; }, 1050);
+    clearTimeout(introHideTimer);
+    introHideTimer = setTimeout(() => { introEl.hidden = true; }, 1050);
 
     current = -1;
     activate(0);
@@ -782,7 +816,7 @@
 
   function bindButtons() {
     startBtn.addEventListener('click', onStart);
-    soundBtn.addEventListener('click', e => { e.stopPropagation(); toggleMute(); });
+    replayBtn.addEventListener('click', e => { e.stopPropagation(); replay(); });
     unmuteBtn.addEventListener('click', e => {
       e.stopPropagation();
       setMuted(false);
