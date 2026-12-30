@@ -2,9 +2,8 @@
    50 Moments — recap logic
    ──────────────────────────────────────────────────────────
    Quick settings live in CONFIG below:
-   • CONFIG.name       — birthday girl's name
+   • CONFIG.name       — birthday girl's name on the finale
    • CONFIG.photoMs    — how long each photo stays on screen
-   • CONFIG.finaleText — closing message
    Songs and videos are mapped to slides in SLIDES.
    ══════════════════════════════════════════════════════════ */
 (() => {
@@ -17,8 +16,6 @@
     lastPhotoMs: 8000,              // last photo before the finale
     musicVolume: 0.82,              // songs volume
     videoVolume: 0.95,              // videos volume
-    finaleText: "May this year bring you as much joy as you bring into my life. Here's to more adventures, laughter and quiet sunsets together.",
-    finaleSign: 'Thank You!',
   };
 
   const TRACK_INFO = {
@@ -46,8 +43,7 @@
   const slidesEl = $('slides'), stage = $('stage'), progressEl = $('progress'), progressFill = $('progressFill');
   const counterEl = $('counter'), soundBtn = $('soundBtn');
   const pausedBadge = $('pausedBadge'), hintEl = $('hint'), unmuteBtn = $('unmuteBtn');
-  const finaleEl = $('finale'), finaleTitleEl = $('finaleTitle'), finaleTextEl = $('finaleText'), finaleSignEl = $('finaleSign');
-  const replayBtn = $('replayBtn');
+  const finaleEl = $('finale'), finaleTitleEl = $('finaleTitle');
 
   /* ── State ── */
   let started = false, starting = false;
@@ -777,17 +773,15 @@
 
   /* ══════════════ Buttons and small details ══════════════ */
   function initFinaleTexts() {
+    // The finale shows only this message — no extra text, no buttons.
     const name = (CONFIG.name || '').trim().replace(/[<>&]/g, '');
     finaleTitleEl.innerHTML = name
-      ? `Happy Birthday<br><em>Dear ${name}.</em>`
-      : 'Happy Birthday<br><em>Dear you.</em>';
-    finaleTextEl.textContent = CONFIG.finaleText;
-    finaleSignEl.textContent = CONFIG.finaleSign;
+      ? `Happy Birthday<br><em>Dear ${name}.</em><br><em>Thank You!</em>`
+      : 'Happy Birthday<br><em>Dear you.</em><br><em>Thank You!</em>';
   }
 
   function bindButtons() {
     startBtn.addEventListener('click', onStart);
-    replayBtn.addEventListener('click', replay);
     soundBtn.addEventListener('click', e => { e.stopPropagation(); toggleMute(); });
     unmuteBtn.addEventListener('click', e => {
       e.stopPropagation();
