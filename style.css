@@ -693,12 +693,19 @@ p, h1, h2 { margin: 0; }
   -webkit-text-fill-color: transparent;
 }
 
-/* "Watch again" — appears a few seconds after the message, restarts from the first screen */
+/* "Watch again" — appears out of flow below the message (never shifts the title),
+   a few seconds after the finale starts; restarts from the first screen */
 .replay {
-  display: inline-flex;
+  position: absolute;
+  top: 100%;
+  left: 0;
+  right: 0;
+  display: flex;
   align-items: center;
+  justify-content: center;
   gap: 10px;
-  margin-top: clamp(38px, 7vh, 58px);
+  width: max-content;
+  margin: clamp(34px, 6.5vh, 54px) auto 0;
   padding: 14px 24px;
   border-radius: 999px;
   border: 1px solid rgba(255, 255, 255, .28);
@@ -709,7 +716,15 @@ p, h1, h2 { margin: 0; }
   font: 600 10.5px/1 var(--sans);
   letter-spacing: .2em;
   text-transform: uppercase;
+  white-space: nowrap;
   transition: transform .3s var(--ease), background .3s ease, border-color .3s;
+}
+.finale.is-visible .finale__inner > .replay {
+  animation: replayIn .95s var(--ease-out) backwards;
+}
+@keyframes replayIn {
+  from { opacity: 0; transform: translateY(16px); filter: blur(5px); }
+  to   { opacity: 1; transform: translateY(0); filter: blur(0); }
 }
 .replay:hover { background: rgba(255, 255, 255, .15); border-color: rgba(255, 255, 255, .4); }
 .replay:active { transform: scale(.96); }
