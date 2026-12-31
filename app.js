@@ -44,7 +44,7 @@
   const app = $('app'), introEl = $('intro'), startBtn = $('startBtn'), startHint = $('startHint');
   const slidesEl = $('slides'), stage = $('stage'), progressEl = $('progress'), progressFill = $('progressFill');
   const counterEl = $('counter');
-  const pausedBadge = $('pausedBadge'), hintEl = $('hint'), unmuteBtn = $('unmuteBtn');
+  const pausedBadge = $('pausedBadge'), unmuteBtn = $('unmuteBtn');
   const finaleEl = $('finale'), finaleTitleEl = $('finaleTitle'), replayBtn = $('replayBtn');
 
   /* ── State ── */
@@ -58,7 +58,7 @@
   let activeTrack = null;         // 'letgo' | 'love' | 'sunflower' | null
   let musicOn = true;             // user sound on/off
   let volOk = true;               // whether the browser allows volume control (iOS doesn't)
-  let hintTimer = 0, finaleHideTimer = 0, lastWheel = 0;
+  let finaleHideTimer = 0, lastWheel = 0;
   let replayTimer = 0, introHideTimer = 0;
   const warmedVideos = new Set();
 
@@ -346,16 +346,6 @@
     pausedBadge.classList.remove('is-visible');
   }
 
-  function hideHint() {
-    clearTimeout(hintTimer);
-    hintEl.classList.remove('is-visible');
-  }
-  function showHint(duration = 4200) {
-    clearTimeout(hintTimer);
-    hintEl.classList.add('is-visible');
-    hintTimer = setTimeout(() => hintEl.classList.remove('is-visible'), duration);
-  }
-
   /**
    * Shows slide i.
    * preview=true — visuals only (while dragging the progress bar),
@@ -411,7 +401,6 @@
 
   function showFinale() {
     if (inFinale) return;
-    hideHint();
     clearPaused();
     inFinale = true;
     if (current >= 0) {
@@ -439,7 +428,6 @@
   function next({ auto = false } = {}) {
     if (!started || scrubbing) return;
     if (inFinale) return;
-    if (!auto) hideHint();
     if (isPaused) clearPaused();
     if (current >= TOTAL - 1) { showFinale(); return; }
     activate(current + 1);
@@ -447,7 +435,6 @@
 
   function prev() {
     if (!started || scrubbing) return;
-    hideHint();
     if (isPaused) clearPaused();
     if (inFinale) {
       inFinale = false;
@@ -471,7 +458,6 @@
     app.dataset.paused = String(p);
     pausedBadge.classList.toggle('is-visible', p);
     if (p) {
-      hideHint();
       if (activeTrack) fadeOutPause(TRACKS[activeTrack], 260);
       const v = activeVideo();
       if (v) { try { v.pause(); } catch (e) {} }
@@ -501,7 +487,6 @@
     clearTimeout(finaleHideTimer); finaleHideTimer = 0;
     setMuted(false);
     clearPaused();
-    hideHint();
     hideUnmute();
     resetAllTracks();                                   // music off, every track back to 0:00
     for (let i = 0; i < TOTAL; i++) {
@@ -624,7 +609,6 @@
 
     current = -1;
     activate(0);
-    showHint(4400);
   }
 
   /* ══════════════ Gestures and controls ══════════════ */
@@ -773,7 +757,6 @@
       scrubbing = true; pid = e.pointerId; prevIndex = null; scrubTarget = -1; scrubEnd = false;
       progressEl.classList.add('is-scrubbing');
       try { progressEl.setPointerCapture(pid); } catch (err) {}
-      hideHint();
       // while scrubbing, sound and video are silenced
       if (activeTrack) fadeOutPause(TRACKS[activeTrack], 160);
       const v = activeVideo();
