@@ -10,7 +10,7 @@
 |---|---|---|
 | 01–17 | фото 1–17 | **Idina Menzel — Let It Go** |
 | 18–29 | фото 18–29 | **Ella Mai — Love Me Like That (Champion Love)** |
-| 30–32 | видео: First date goals → tiktok_…6927 → tiktok_…6908 | музыка замолкает, остаётся звук видео |
+| 30–32 | видео: First date goals → tiktok_…6888 → tiktok_…6908 | музыка замолкает, остаётся звук видео |
 | 33–50 | фото 30–47 | **Post Malone, Swae Lee — Sunflower** |
 | финал | текст «Happy Birthday Dear Zahra. Thank You!»; через ~5 секунд под ним появляется кнопка «Watch again» | Sunflower продолжает играть, пока не нажата «Watch again» |
 

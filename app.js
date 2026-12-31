@@ -33,7 +33,7 @@
   for (let n = 1; n <= 17; n++)  SLIDES.push({ kind: 'photo', photo: n, segment: 'letgo' });
   for (let n = 18; n <= 29; n++) SLIDES.push({ kind: 'photo', photo: n, segment: 'love' });
   SLIDES.push({ kind: 'video', video: 'media/video/first-date-goals.mp4', poster: 'media/posters/first-date-goals.webp', segment: null, title: 'First date goals' });
-  SLIDES.push({ kind: 'video', video: 'media/video/tiktok-6927.mp4',      poster: 'media/posters/tiktok-6927.webp',      segment: null, title: 'TikTok clip' });
+  SLIDES.push({ kind: 'video', video: 'media/video/tiktok-6888.mp4',      poster: 'media/posters/tiktok-6888.webp',      segment: null, title: 'TikTok clip' });
   SLIDES.push({ kind: 'video', video: 'media/video/tiktok-6908.mp4',      poster: 'media/posters/tiktok-6908.webp',      segment: null, title: 'TikTok clip' });
   for (let n = 30; n <= 47; n++) SLIDES.push({ kind: 'photo', photo: n, segment: 'sunflower' });
 
