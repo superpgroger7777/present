@@ -348,7 +348,7 @@ p, h1, h2 { margin: 0; }
 }
 .intro__note {
   margin-top: 13px;
-  font: 500 13.5px/1.4 var(--sans);
+  font: 500 15.5px/1.4 var(--sans);
   letter-spacing: .02em;
   color: rgba(255, 236, 226, .66);
 }
