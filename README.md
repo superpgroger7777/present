@@ -74,10 +74,11 @@ git remote add origin https://github.com/ВАШ_ЛОГИН/ИМЯ_РЕПОЗИТ
 git push -u origin main
 ```
 
-Затем в репозитории откройте **Settings → Pages → Build and deployment** и выберите один из двух вариантов:
+Затем в репозитории откройте **Settings → Pages → Build and deployment** и выберите:
 
-- **GitHub Actions (через workflow):** Source = `GitHub Actions`. Файл `.github/workflows/pages.yml` при каждом push в `main` (и по кнопке **Run workflow** во вкладке Actions) сам собирает сайт — `index.html`, `style.css`, `app.js`, `media/`, `fonts/`, `.nojekyll` — и выкладывает его на Pages.
-- **Deploy from a branch:** Source = `Deploy from a branch` → Branch: `main`, папка `/ (root)` → Save (встроенная сборка Pages, workflow не используется).
+- Source = **Deploy from a branch** → Branch: `main`, папка `/ (root)` → Save.
+
+После каждого push в `main` GitHub сам пересобирает и публикует сайт (workflow в репозитории не нужен). Если переключить Source на `GitHub Actions`, встроенная сборка перестанет запускаться — для этого варианта понадобился бы отдельный workflow.
 
 Через минуту-две после сборки страница будет доступна по адресу:
 
