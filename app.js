@@ -119,74 +119,137 @@
   const slideEls = () => SLIDES.map(s => s.el);
   let slideNodes = [];
 
-  /* ══════════════ Audio ══════════════ */
-  const TRACKS = {};
+  /* ══════════════ Audio ══════════════
+     One shared <audio> element plays all three songs, one after another.
+     That way two songs can never overlap (a known iOS Safari problem with
+     several audio elements) and iPhone/iPad only keep one song loaded.
+     On iOS the volume property is read-only, so fades are skipped there
+     and songs are switched instantly (old song paused first). */
+  const TRACK_KEYS = Object.keys(TRACK_INFO);
+  const audio = new Audio();
+  const trackTimes = { letgo: 0, love: 0, sunflower: 0 };  // saved position of each song
+  let loadedKey = 'letgo';        // which song is currently loaded in `audio`
+  let audioJob = 0;               // invalidates delayed song switches
+  let fadeRaf = 0, fadeTimer = 0, switchTimer = 0;
+
   function initAudio() {
-    for (const key of Object.keys(TRACK_INFO)) {
-      const a = new Audio();
-      a.preload = 'auto';
-      a.src = TRACK_INFO[key].src;
-      try { a.volume = 0; } catch (e) {}
-      TRACKS[key] = { key, a, fadeRaf: 0, pauseTimer: 0 };
-    }
+    audio.preload = 'auto';
+    try { audio.setAttribute('playsinline', ''); } catch (e) {}
+    // Only the first song is prepared up front — the rest load right before use
+    audio.src = TRACK_INFO.letgo.src;
     // Check whether volume control works (it doesn't on iOS)
     try {
-      const a = TRACKS.letgo.a;
-      a.volume = 0.5;
-      volOk = Math.abs(a.volume - 0.5) < 0.01;
-      a.volume = 0;
+      audio.volume = 0.5;
+      volOk = Math.abs(audio.volume - 0.5) < 0.01;
+      audio.volume = 0;
     } catch (e) { volOk = false; }
   }
 
-  function setVol(t, v) {
-    try { t.a.volume = Math.max(0, Math.min(1, v)); } catch (e) {}
+  function setAudioVol(v) {
+    try { audio.volume = Math.max(0, Math.min(1, v)); } catch (e) {}
   }
 
-  function fadeTo(t, to, ms) {
-    cancelAnimationFrame(t.fadeRaf); t.fadeRaf = 0;
+  function fadeAudio(to, ms) {
+    cancelAnimationFrame(fadeRaf); fadeRaf = 0;
     const target = Math.max(0, Math.min(1, to));
-    if (target > 0) clearTimeout(t.pauseTimer);
-    if (!volOk) { setVol(t, target > 0 ? 1 : 0); return; }
-    const from = t.a.volume;
-    if (ms <= 0 || Math.abs(from - target) < 0.004) { setVol(t, target); return; }
+    if (target > 0) { clearTimeout(fadeTimer); fadeTimer = 0; }
+    if (!volOk) { setAudioVol(target > 0 ? 1 : 0); return; }
+    const from = audio.volume;
+    if (ms <= 0 || Math.abs(from - target) < 0.004) { setAudioVol(target); return; }
     const t0 = performance.now();
     const step = now => {
       const k = Math.min(1, (now - t0) / ms);
       const e = 1 - Math.pow(1 - k, 2);
-      setVol(t, from + (target - from) * e);
-      if (k < 1) t.fadeRaf = requestAnimationFrame(step);
-      else t.fadeRaf = 0;
+      setAudioVol(from + (target - from) * e);
+      fadeRaf = k < 1 ? requestAnimationFrame(step) : 0;
     };
-    t.fadeRaf = requestAnimationFrame(step);
+    fadeRaf = requestAnimationFrame(step);
   }
 
-  function fadeOutPause(t, ms = 350) {
-    fadeTo(t, 0, ms);
-    clearTimeout(t.pauseTimer);
-    t.pauseTimer = setTimeout(() => {
-      // pause only once the volume has actually reached zero
-      if (!volOk || t.a.volume <= 0.012) { try { t.a.pause(); } catch (e) {} }
-    }, volOk ? Math.round(ms) + 45 : 0);
+  /* Remembers where the loaded song is, so coming back to it continues from there */
+  function rememberTime() {
+    if (!loadedKey) return;
+    const t = audio.currentTime, d = audio.duration;
+    if (isFinite(t) && t >= 0 && (!isFinite(d) || t < d - 0.15)) trackTimes[loadedKey] = t;
+    else trackTimes[loadedKey] = 0;
   }
 
-  function fadeOutOthers(exceptKey) {
-    for (const k of Object.keys(TRACKS)) {
-      if (k === exceptKey) continue;
-      const t = TRACKS[k];
-      if (!t.a.paused || t.a.volume > 0) fadeOutPause(t, 320);
+  /* Fades the current song out and pauses it. On iOS it pauses immediately. */
+  function silenceAudio(ms = 300) {
+    audioJob++;
+    clearTimeout(switchTimer); switchTimer = 0;
+    clearTimeout(fadeTimer); fadeTimer = 0;
+    rememberTime();
+    if (!volOk) {
+      cancelAnimationFrame(fadeRaf); fadeRaf = 0;
+      try { audio.pause(); } catch (e) {}
+      return;
     }
+    fadeAudio(0, ms);
+    fadeTimer = setTimeout(() => {
+      fadeTimer = 0;
+      if (audio.volume <= 0.02) { try { audio.pause(); } catch (e) {} }
+    }, Math.max(0, ms) + 45);
   }
 
-  function startTrack(key, { fade = 800 } = {}) {
-    const t = TRACKS[key];
-    if (!t) return;
-    fadeOutOthers(key);
-    clearTimeout(t.pauseTimer);
-    t.a.muted = !musicOn;
-    if (volOk && t.a.paused) setVol(t, 0);
-    const p = t.a.play();
-    if (p && p.catch) p.catch(() => { /* browser wants a gesture — retry on the next touch */ });
-    fadeTo(t, musicOn ? CONFIG.musicVolume : 0, fade);
+  function loadAndPlay(key, { fade = 800, restart = false } = {}) {
+    const job = audioJob;
+    if (loadedKey !== key) {
+      rememberTime();
+      loadedKey = key;
+      audio.src = TRACK_INFO[key].src;
+      try { audio.load(); } catch (e) {}
+      const at = restart ? 0 : (trackTimes[key] || 0);
+      if (at > 0) {
+        const seek = () => {
+          if (job !== audioJob || loadedKey !== key) return;
+          try { audio.currentTime = at; } catch (e) {}
+        };
+        if (audio.readyState >= 1) seek();
+        else audio.addEventListener('loadedmetadata', seek, { once: true });
+      }
+    } else if (restart) {
+      try { audio.currentTime = 0; } catch (e) {}
+      trackTimes[key] = 0;
+    }
+    audio.muted = !musicOn;
+    if (volOk) setAudioVol(0);
+    const p = audio.play();
+    if (p && p.catch) p.catch(() => { /* needs a touch — retried on the next interaction */ });
+    fadeAudio(musicOn ? CONFIG.musicVolume : 0, fade);
+  }
+
+  function startTrack(key, { fade = 800, restart = false } = {}) {
+    if (!TRACK_INFO[key]) return;
+    const job = ++audioJob;
+    clearTimeout(switchTimer); switchTimer = 0;
+    clearTimeout(fadeTimer); fadeTimer = 0;
+
+    // Same song is already loaded: resume it where it stopped
+    if (loadedKey === key && !restart) {
+      audio.muted = !musicOn;
+      const p = audio.play();
+      if (p && p.catch) p.catch(() => {});
+      fadeAudio(musicOn ? CONFIG.musicVolume : 0, fade);
+      return;
+    }
+
+    if (!volOk || audio.paused) {
+      // iOS / paused player: stop the old song first, then load and start the new one
+      cancelAnimationFrame(fadeRaf); fadeRaf = 0;
+      try { audio.pause(); } catch (e) {}
+      loadAndPlay(key, { fade, restart });
+      return;
+    }
+
+    // Desktop / Android: quick fade-out, then switch — never two songs at once
+    fadeAudio(0, 240);
+    switchTimer = setTimeout(() => {
+      switchTimer = 0;
+      if (job !== audioJob) return;
+      try { audio.pause(); } catch (e) {}
+      loadAndPlay(key, { fade, restart });
+    }, 270);
   }
 
   function setMuted(muted) {
@@ -194,17 +257,15 @@
     app.dataset.muted = String(muted);
 
     if (activeTrack) {
-      const t = TRACKS[activeTrack];
       if (muted) {
-        fadeTo(t, 0, 160);
-        t.a.muted = true;
+        audio.muted = true;
       } else {
-        t.a.muted = false;
-        if (!t.a.paused && !isPaused) {
-          const p = t.a.play(); if (p && p.catch) p.catch(() => {});
-          fadeTo(t, CONFIG.musicVolume, 450);
-        } else if (!t.a.paused) {
-          fadeTo(t, 0, 0);
+        audio.muted = false;
+        if (!audio.paused) {
+          fadeAudio(isPaused ? 0 : CONFIG.musicVolume, isPaused ? 0 : 450);
+        } else if (!isPaused && !scrubbing && !switchTimer && !audio.ended && loadedKey === activeTrack) {
+          // playback was blocked or stopped — try again right inside this gesture
+          startTrack(activeTrack, { fade: 450 });
         }
       }
     }
@@ -223,15 +284,15 @@
   function toggleMute() { setMuted(musicOn); }
 
   function resetAllTracks() {
-    for (const k of Object.keys(TRACKS)) {
-      const t = TRACKS[k];
-      cancelAnimationFrame(t.fadeRaf); t.fadeRaf = 0;
-      clearTimeout(t.pauseTimer); t.pauseTimer = 0;
-      try { t.a.pause(); } catch (e) {}
-      try { t.a.currentTime = 0; } catch (e) {}
-      t.a.muted = false;
-      setVol(t, 0);
-    }
+    audioJob++;
+    clearTimeout(fadeTimer); fadeTimer = 0;
+    clearTimeout(switchTimer); switchTimer = 0;
+    cancelAnimationFrame(fadeRaf); fadeRaf = 0;
+    try { audio.pause(); } catch (e) {}
+    try { audio.currentTime = 0; } catch (e) {}
+    audio.muted = false;
+    setAudioVol(0);
+    for (const k of TRACK_KEYS) trackTimes[k] = 0;
     activeTrack = null;
   }
 
@@ -300,27 +361,26 @@
     const key = currentSegmentKey();
 
     if (isPaused) {
-      if (activeTrack) fadeOutPause(TRACKS[activeTrack], 220);
+      if (activeTrack) silenceAudio(220);
       return;
     }
 
     if (key === null) {                         // video slides — music is silent
       if (activeTrack) {
-        fadeOutPause(TRACKS[activeTrack], 450);
+        silenceAudio(450);
         activeTrack = null;
       }
       return;
     }
 
     if (activeTrack === key) {
-      const t = TRACKS[key];
-      clearTimeout(t.pauseTimer);
-      t.a.muted = !musicOn;
-      if (t.a.paused) {
-        const p = t.a.play();
-        if (p && p.catch) p.catch(() => {});
+      if (audio.paused || loadedKey !== key) {
+        startTrack(key, { fade: 520 });
+      } else {
+        clearTimeout(fadeTimer); fadeTimer = 0;
+        audio.muted = !musicOn;
+        fadeAudio(musicOn ? CONFIG.musicVolume : 0, 520);
       }
-      fadeTo(t, musicOn ? CONFIG.musicVolume : 0, 520);
       return;
     }
 
@@ -458,7 +518,7 @@
     app.dataset.paused = String(p);
     pausedBadge.classList.toggle('is-visible', p);
     if (p) {
-      if (activeTrack) fadeOutPause(TRACKS[activeTrack], 260);
+      if (activeTrack) silenceAudio(260);
       const v = activeVideo();
       if (v) { try { v.pause(); } catch (e) {} }
     } else {
@@ -467,14 +527,7 @@
         const pr = v.play();
         if (pr && pr.catch) pr.catch(() => {});
       }
-      if (activeTrack) {
-        const t = TRACKS[activeTrack];
-        clearTimeout(t.pauseTimer);
-        t.a.muted = !musicOn;
-        const pr = t.a.play();
-        if (pr && pr.catch) pr.catch(() => {});
-        fadeTo(t, musicOn ? CONFIG.musicVolume : 0, 480);
-      }
+      if (activeTrack) startTrack(activeTrack, { fade: 480 });
       lastTs = 0;
     }
   }
@@ -485,10 +538,10 @@
     clearTimeout(replayTimer); replayTimer = 0;
     clearTimeout(introHideTimer); introHideTimer = 0;
     clearTimeout(finaleHideTimer); finaleHideTimer = 0;
+    resetAllTracks();                                   // music off, every song back to 0:00
     setMuted(false);
     clearPaused();
     hideUnmute();
-    resetAllTracks();                                   // music off, every track back to 0:00
     for (let i = 0; i < TOTAL; i++) {
       if (SLIDES[i].kind === 'video') pauseVideoAt(i);
       if (slideNodes[i]) slideNodes[i].classList.remove('is-active');
@@ -574,28 +627,26 @@
     startBtn.disabled = true;
     startHint.textContent = 'One moment…';
 
-    // Start the first song right inside the user gesture
+    // Start the first song right inside the user gesture. This unlocks the single
+    // audio element for the whole visit, so the other songs can start on a timer.
     activeTrack = 'letgo';
-    const t = TRACKS.letgo;
-    clearTimeout(t.pauseTimer);
-    t.a.muted = false;
-    if (volOk) setVol(t, 0);
-    const p0 = t.a.play();
-    if (p0 && p0.catch) p0.catch(() => {});
-    fadeTo(t, CONFIG.musicVolume, 1400);
-
-    // "Unlock" the other two songs so they can start later without a gesture
-    for (const k of ['love', 'sunflower']) {
-      const a = TRACKS[k].a;
-      a.muted = true;
-      try {
-        const pr = a.play();
-        if (pr && pr.then) {
-          pr.then(() => { a.pause(); try { a.currentTime = 0; } catch (e) {} a.muted = false; })
-            .catch(() => { a.muted = false; });
-        } else { a.pause(); a.muted = false; }
-      } catch (e) { a.muted = false; }
+    audioJob++;
+    clearTimeout(fadeTimer); fadeTimer = 0;
+    clearTimeout(switchTimer); switchTimer = 0;
+    cancelAnimationFrame(fadeRaf); fadeRaf = 0;
+    trackTimes.letgo = 0;
+    if (loadedKey !== 'letgo' || !audio.src) {
+      loadedKey = 'letgo';
+      audio.src = TRACK_INFO.letgo.src;
+      try { audio.load(); } catch (e) {}
+    } else {
+      try { audio.currentTime = 0; } catch (e) {}
     }
+    audio.muted = !musicOn;
+    if (volOk) setAudioVol(0);
+    const p0 = audio.play();
+    if (p0 && p0.catch) p0.catch(() => {});
+    fadeAudio(musicOn ? CONFIG.musicVolume : 0, 1400);
 
     // Wait for the first frames to be ready (no longer than 2.4 s)
     await Promise.race([Promise.all([imgReady(0), imgReady(1), imgReady(2)]), wait(2400)]);
@@ -658,17 +709,6 @@
         const rect = stage.getBoundingClientRect();
         const x = (e.clientX - rect.left) / rect.width;
         if (x < 0.3) prev(); else next();   // left edge — back, everywhere else — forward
-      }
-      // Any tap is one more chance to start music if the browser blocked it earlier
-      if (activeTrack && !isPaused && !inFinale) {
-        const tr = TRACKS[activeTrack];
-        if (tr.a.paused) {
-          clearTimeout(tr.pauseTimer);
-          tr.a.muted = !musicOn;
-          const pr = tr.a.play();
-          if (pr && pr.catch) pr.catch(() => {});
-          fadeTo(tr, musicOn ? CONFIG.musicVolume : 0, 420);
-        }
       }
     };
     stage.addEventListener('pointerdown', onDown);
@@ -758,7 +798,7 @@
       progressEl.classList.add('is-scrubbing');
       try { progressEl.setPointerCapture(pid); } catch (err) {}
       // while scrubbing, sound and video are silenced
-      if (activeTrack) fadeOutPause(TRACKS[activeTrack], 160);
+      if (activeTrack) silenceAudio(160);
       const v = activeVideo();
       if (v) { try { v.pause(); } catch (err) {} }
       updateScrub(e);
@@ -797,7 +837,21 @@
       : 'Happy Birthday<br><em>Dear you.</em><br><em>Thank You!</em>';
   }
 
+  /* Any touch/click is one more chance to start the music if the browser blocked it earlier */
+  function retryMusic() {
+    if (!started || isPaused || inFinale || scrubbing || !activeTrack || switchTimer) return;
+    if (audio.paused && !audio.ended && loadedKey === activeTrack) {
+      clearTimeout(fadeTimer); fadeTimer = 0;
+      audio.muted = !musicOn;
+      const pr = audio.play();
+      if (pr && pr.catch) pr.catch(() => {});
+      fadeAudio(musicOn ? CONFIG.musicVolume : 0, 420);
+    }
+  }
+
   function bindButtons() {
+    document.addEventListener('pointerdown', retryMusic, true);
+    document.addEventListener('touchend', retryMusic, true);
     startBtn.addEventListener('click', onStart);
     replayBtn.addEventListener('click', e => { e.stopPropagation(); replay(); });
     unmuteBtn.addEventListener('click', e => {
@@ -843,16 +897,17 @@
   window.__recap = {
     get state() {
       const tracks = {};
-      for (const k of Object.keys(TRACKS)) {
-        const t = TRACKS[k];
-        tracks[k] = { paused: t.a.paused, t: +t.a.currentTime.toFixed(2), v: +t.a.volume.toFixed(2), muted: t.a.muted };
+      for (const k of TRACK_KEYS) {
+        const loaded = loadedKey === k;
+        tracks[k] = { loaded, paused: loaded ? audio.paused : true, t: +(loaded ? audio.currentTime : (trackTimes[k] || 0)).toFixed(2), v: +audio.volume.toFixed(2), muted: audio.muted };
       }
+      const audioState = { key: loadedKey, paused: audio.paused, ended: audio.ended, t: +audio.currentTime.toFixed(2), d: +(audio.duration || 0).toFixed(2), muted: audio.muted, rs: audio.readyState };
       let video = null;
       if (started && !inFinale && current >= 0 && SLIDES[current].kind === 'video') {
         const v = getVideo(current);
         video = v ? { paused: v.paused, t: +v.currentTime.toFixed(2), d: +(v.duration || 0).toFixed(2), muted: v.muted, rs: v.readyState } : null;
       }
-      return { started, starting, current, inFinale, isPaused, scrubbing, activeTrack, musicOn, volOk, elapsed: Math.round(elapsed), tracks, video,
+      return { started, starting, current, inFinale, isPaused, scrubbing, activeTrack, musicOn, volOk, elapsed: Math.round(elapsed), tracks, audio: audioState, video,
         progress: progressFill.style.width, counter: counterEl.textContent };
     },
     go: i => activate(i), next, prev, togglePause, toggleMute, replay, showFinale, setMuted, setPaused,
